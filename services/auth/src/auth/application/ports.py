@@ -1,6 +1,10 @@
+from collections.abc import Callable
 from datetime import datetime
 from types import TracebackType
-from typing import Protocol, Self
+from typing import (
+    Protocol,
+    Self,
+)
 from uuid import UUID
 
 from auth.application import dto
@@ -45,7 +49,6 @@ class SessionRepository(Protocol):
 
 
 class PasswordHasher(Protocol):
-
     async def hash(self, password: str) -> str: ...
 
     async def verify(self, password: str, password_hash: str) -> bool:
@@ -104,3 +107,6 @@ class UnitOfWork(Protocol):
     async def commit(self) -> None: ...
 
     async def rollback(self) -> None: ...
+
+
+type UnitOfWorkFactory = Callable[[], UnitOfWork]

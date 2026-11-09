@@ -1,7 +1,7 @@
 [project]
 name = "auth"
 version = "0.1.0"
-description = "Add your description here"
+description = "Authentication service for Link Shortener"
 readme = "README.md"
 authors = [
     { name = "BeJloHukku", email = "igoryashamb@gmail.com" }
@@ -18,9 +18,6 @@ dependencies = [
     "uvicorn>=0.54.0",
 ]
 
-[project.scripts]
-auth = "auth:main"
-
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]
 build-backend = "uv_build"
@@ -36,4 +33,24 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.4",
     "testcontainers[postgres]>=4.15.0",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+src = ["src"]
+
+[tool.isort]
+profile = "black"
+line_length = 100
+force_grid_wrap = 2
+src_paths = ["src"]
+skip_gitignore = true
+
+[tool.pylint.messages_control]
+disable = [
+    "missing-module-docstring",
+    "missing-class-docstring",
+    "missing-function-docstring",
+    "too-few-public-methods",
 ]
