@@ -1,0 +1,17 @@
+default:
+    @just --list
+
+sync:
+    uv sync --locked
+
+lint:
+    uv run --locked isort . --check-only
+    uv run --locked ruff check .
+    uv run --locked ruff format --check .
+    uv run --locked pylint src
+    uv run --locked bandit -r src
+
+test *args:
+    uv run --locked pytest {{ args }}
+
+check: lint test

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="description" content="Создавайте короткие ссылки, меняйте их адреса и смотрите статистику переходов.">
+  <title>Короткие ссылки</title>
+  <link rel="stylesheet" href="/internal/web/styles.css">
+  <script type="module" src="/internal/web/controller.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="skip-link" href="#main">К содержанию</a>
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"></span>
+        Короткие ссылки
+      </a>
+    </div>
+  </header>
+
+  <main id="main" class="shell" tabindex="-1">
+    <p id="startup" class="notice" role="status">Проверяем сессию…</p>
+    <div id="auth" class="auth" hidden>
+      <section class="auth-intro" aria-labelledby="intro-heading">
+        <h1 id="intro-heading">Короткие ссылки</h1>
+        <p>Меняйте адрес назначения, сохраняя короткую ссылку. Смотрите, сколько переходов было у каждой версии.</p>
+        <figure class="route" aria-label="Пример сокращения ссылки">
+          <div class="route-step">
+            <span>Исходный адрес</span>
+            <code>example.com/articles/spring-guide</code>
+          </div>
+          <div class="route-arrow" aria-hidden="true">↓</div>
+          <div class="route-step route-result">
+            <span>Короткий адрес</span>
+            <code>localhost:8000/guide</code>
+          </div>
+        </figure>
+      </section>
+      <section class="auth-form" aria-labelledby="auth-heading">
+        <h2 id="auth-heading" tabindex="-1">Вход</h2>
+        <p id="auth-feedback" class="notice" aria-live="polite" hidden></p>
+        <form id="login-form" class="fields">
+          <label>Логин
+            <input name="login" maxlength="80" autocomplete="username" required>
+          </label>
+          <label>Пароль
+            <input type="password" name="password" maxlength="128" autocomplete="current-password" required>
+          </label>
+          <button class="primary" type="submit">Войти</button>
+        </form>
+        <form id="register-form" class="fields" hidden>
+          <label>Логин
+            <input name="login" maxlength="80" autocomplete="username" required>
+          </label>
+          <label>Пароль
+            <input type="password" name="password" maxlength="128" autocomplete="new-password" required>
+          </label>
+          <button class="primary" type="submit">Создать аккаунт</button>
+        </form>
+        <button class="text-button" id="auth-switch" type="button">Создать аккаунт</button>
+      </section>
+    </div>
+
+    <div id="cabinet" hidden>
+      <div class="page-heading">
+        <h1 id="cabinet-heading" tabindex="-1">Мои ссылки</h1>
+        <p id="cabinet-feedback" class="notice" aria-live="polite" hidden></p>
+      </div>
+
+      <section class="card" aria-labelledby="create-heading">
+        <h2 id="create-heading">Новая ссылка</h2>
+        <form id="create-form" class="create-fields">
+          <label>Адрес назначения
+            <input type="url" name="target_url" maxlength="2000"
+                   placeholder="https://example.com" autocomplete="off" required>
+          </label>
+          <label>Код <span class="optional">(необязательно)</span>
+            <input name="code" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}"
+                   title="Латинские буквы, цифры, дефис или подчёркивание"
+                   placeholder="например, catalog" autocomplete="off" spellcheck="false">
+          </label>
+          <button class="primary" type="submit">Создать ссылку</button>
+        </form>
+      </section>
+
+      <section id="edit-panel" class="card detail" aria-labelledby="edit-heading" hidden>
+        <div class="section-head">
+          <h2 id="edit-heading">Изменить адрес</h2>
+          <button class="quiet" id="cancel-edit" type="button">Отмена</button>
+        </div>
+        <p id="edit-code" class="muted"></p>
+        <form id="edit-form" class="inline-fields">
+          <label>Новый адрес назначения
+            <input type="url" name="target_url" maxlength="2000" autocomplete="off" required>
+          </label>
+          <button class="primary" type="submit">Сохранить</button>
+        </form>
+        <p id="edit-feedback" class="notice" aria-live="polite" hidden></p>
+      </section>
+
+      <section class="list-section" aria-labelledby="list-heading">
+        <h2 id="list-heading">Созданные ссылки</h2>
+        <div id="empty-links" class="empty">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <p>Здесь появится ваша первая короткая ссылка.</p>
+        </div>
+        <ul id="link-list" class="link-list" hidden></ul>
+      </section>
+
+      <section id="stats-panel" class="card detail" aria-labelledby="stats-heading" hidden>
+        <div class="section-head">
+          <h2 id="stats-heading" tabindex="-1">Статистика</h2>
+          <div class="actions">
+            <button class="quiet" id="refresh-stats" type="button">Обновить</button>
+            <button class="quiet" id="close-stats" type="button">Закрыть</button>
+          </div>
+        </div>
+        <p id="stats-feedback" class="notice" role="status" hidden></p>
+        <div class="table-wrap">
+          <table id="stats-table" hidden>
+            <thead>
+              <tr><th scope="col">Версия</th><th scope="col">Адрес назначения</th><th scope="col">Переходы</th></tr>
+            </thead>
+            <tbody id="stats-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <dialog id="delete-dialog" aria-labelledby="delete-heading">
+        <h2 id="delete-heading">Удалить ссылку?</h2>
+        <p id="delete-code"></p>
+        <p id="delete-feedback" class="notice" aria-live="polite" hidden></p>
+        <form id="delete-form" class="actions">
+          <button class="quiet" id="cancel-delete" type="button" autofocus>Отмена</button>
+          <button class="danger" type="submit">Удалить</button>
+        </form>
+      </dialog>
+    </div>
+  </main>
+</body>
+</html>

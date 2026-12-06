@@ -1,115 +1,96 @@
+name: link-shortener-mvp
+
+x-app: &app
+  image: link-shortener-mvp-app
+  build:
+    context: ../services/shortener
+
+x-rabbitmq-url: &rabbitmq-url amqp://shortener:shortener@rabbitmq/
+
+x-database-url: &database-url postgresql+asyncpg://shortener:shortener@db:5432/shortener
+
 services:
   db:
     image: postgres:17
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: postgres
-    ports: 
-      - "5433:5432"
+      POSTGRES_USER: shortener
+      POSTGRES_PASSWORD: shortener
+      POSTGRES_DB: shortener
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "shortener", "-d", "shortener"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    profiles: ["dev"]
-
-  alembic-migrator:
-    build:
-      context: ../services/links
-    command: ["alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      - DB_HOST=db
-      - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
-      - DB_NAME=postgres
-    profiles: ["dev"]
-  
-  links:
-    build:
-      context: ../services/links
-    profiles: ["dev"]
-    depends_on:
-      db:
-        condition: service_healthy
-      alembic-migrator:
-        condition: service_completed_successfully
-      redis:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-    environment:
-      - DB_HOST=db
-      - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
-      - DB_NAME=postgres
-      - REDIS_HOST=redis
-      - RABBITMQ_HOST=rabbitmq
-      - RABBITMQ_USER=user
-      - RABBITMQ_PASSWORD=password
-    ports:
-      - "8000:8000"
-
-  links-refresh-worker:
-    build:
-      context: ../services/links
-    command: ["python", "-m", "links.worker"]
-    profiles: [ "dev" ]
-    depends_on:
-      db:
-        condition: service_healthy
-      alembic-migrator:
-        condition: service_completed_successfully
-      rabbitmq:
-        condition: service_healthy
-    environment:
-      - DB_HOST=db
-      - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
-      - DB_NAME=postgres
-      - RABBITMQ_HOST=rabbitmq
-      - RABBITMQ_USER=user
-      - RABBITMQ_PASSWORD=password
-    stop_grace_period: 30s
-    restart: on-failure
 
   redis:
     image: redis:8
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--dir", "/tmp", "--save", "", "--appendonly", "no"]
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
-      interval: 5s
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
       timeout: 3s
-      retries: 5
-    profiles: ["dev"]
+      retries: 20
 
   rabbitmq:
     image: rabbitmq:4.1-management
     hostname: rabbitmq
     environment:
-      - RABBITMQ_DEFAULT_USER=user
-      - RABBITMQ_DEFAULT_PASS=password
-    ports:
-      - "5672:5672"
-      - "15672:15672"
+      RABBITMQ_DEFAULT_USER: shortener
+      RABBITMQ_DEFAULT_PASS: shortener
     healthcheck:
-      test: [ "CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity" ]
-      interval: 10s
-      timeout: 10s
-      retries: 5
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
       start_period: 20s
-    profiles: [ "dev" ]
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    environment:
+      DATABASE_URL: *database-url
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: *rabbitmq-url
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:${API_PORT:-8000}}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/internal/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "shortener.worker"]
+    environment:
+      DATABASE_URL: *database-url
+      RABBITMQ_URL: *rabbitmq-url
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    restart: on-failure
 
 volumes:
   postgres_data:
